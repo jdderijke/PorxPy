@@ -1,0 +1,2 @@
+# The status line script is run by bash and must keep LF line endings on Windows
+.claude/statusline-command.sh text eol=lf

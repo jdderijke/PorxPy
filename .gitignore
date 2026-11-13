@@ -28,6 +28,8 @@ overrides.json
 isin_map.json
 # Which port the running copy took (main.py, v0.146.0)
 running.json
+# ...but Claude Code's shared project settings (status line, model) ARE tracked
+!/.claude/settings.json
 
 # Cache directories (auto-rebuilt at runtime)
 cache/

@@ -239,6 +239,88 @@ Generalise where the elements really are the same kind of thing. Where they are
 not, keep them separate and say why in a comment — a forced abstraction over two
 things that only look alike is its own kind of inconsistency.
 
+## Working agreements
+
+Standing rules from the user. They hold in every session and on every machine.
+
+**Git**
+
+- **Never commit or push without asking first.** Finish the work, say it is
+  uncommitted, and wait for the word. Permission covers one batch only and never
+  carries to the next round, even in the same session on the same files.
+- **"Commit" is not "push".** Do exactly the verb the user used, then stop and
+  say what is still unpushed. Never chain a commit and a push in one shell
+  command, even with permission for both.
+- **Commit straight to `main`.** No feature or release branches for ordinary work.
+- **A commit carries source, resource CSVs and documentation, nothing else.**
+  Never `ZZ-archived/`, `test files/`, crash dumps or the gitignored user state.
+  Read `git status` first: something already staged is not something intended.
+  Stage explicitly, not with `git add .`.
+
+**How to work**
+
+- **Work quietly; report once.** The transcript should read as a result, not a
+  work log. Use `Edit`/`Write` for file changes, one pass per file; never paste
+  file content into a Bash command (heredocs, patch scripts, `sed -i`). Do not
+  read regions just to orient, do not read back what was just written, do not
+  narrate between steps, and give a verdict rather than a log when verifying.
+  The thoroughness stays; only the narration goes.
+- **Start or restart the dev server yourself** rather than asking, but check
+  `http://127.0.0.1:5000/api/meta` first: on Windows a second instance binds
+  port 5000 silently. Note the PID of one you start and stop it afterwards;
+  never kill the user's PyCharm instance.
+- **Mutating requests go to the portfolio `test2`,** never "test portfolio 1",
+  which holds real targets. Prefer a pure-function test over an HTTP call, and
+  treat every `PUT` as replace-semantics.
+- **Verify UI changes by rendering,** not by reasoning about CSS. Headless Edge
+  (`msedge.exe --headless=new --dump-dom`) on a harness page that inlines the
+  real styles and component needs no installation. Prefix every modifier class
+  in a new component: global one-word utility classes will otherwise land on it.
+- **Use the UI's own names.** "X-ray" is the Portfolio sub-tab with the four
+  breakdown cards; the aggregated holdings table is Portfolio → Holdings.
+
+**Product rules that came from corrections**
+
+- A breakdown summing to more than 100% can be real leverage. Never silently
+  rescale it.
+- When a number misleads because its unit or scale is wrong, fix the unit; do
+  not add a warning beside it.
+- Every data source is offered for every fund data element, including sources
+  that can never answer it. "Nothing" is a real answer.
+- Resolve a holding by ISIN, then ticker, then CUSIP, then name. An identifier
+  match may correct the row's name; a name match never may.
+- The backend sends every facet level plus the raw source value as one pack per
+  row. The frontend only chooses which level to display, never derives one.
+- Facet controls show the current effective node (the deepest level in force),
+  not the node the import happened to match.
+- Every control where the user picks a facet value uses the shared facet tree
+  picker.
+- `is_default` in the resource CSVs belongs to the holdings import path and does
+  not drive facet selection in the UI.
+- A control that changes what the data means persists as a fund-level assertion
+  reaching the portfolio and optimiser, not as a browser-side view.
+- Cash the user holds personally is reserved off the top as an amount; fund-side
+  weights and targets are percentages of the fund side. The two merge only in
+  the X-ray.
+- A control acting on ticked rows acts only on them and is disabled when nothing
+  is ticked. An empty selection never means "all".
+- A disabled control means "nothing to do yet", never "you may not": no
+  not-allowed cursor. When a control "looks broken", check the affordance first.
+- Any operation that contacts an external service and can take more than a
+  couple of seconds shows the shared progress bar, not a spinner or frozen button.
+- A feature using the AI factsheet helper still does its non-AI work without an
+  API key: fetch and store the document, skip only the extraction, and say so.
+- Anything the user must declare about themselves to an external site lives in
+  `settings.json` and the Settings screen, never hardcoded or decided per request.
+- Reach for a row in the resource CSVs before proposing a new code mechanism.
+- When a schema change leaves old cached data unusable, purge and re-fetch
+  rather than writing backwards-compatible fallback paths.
+- Skip fixed-income funds when enriching holdings through Yahoo; classify by the
+  effective `primary_asset_class` (override first).
+
+Claude Code settings that travel with the repository are in `.claude/`:
+`settings.json` (model, status line) and `statusline-command.sh`.
+
 ## Commands
 
 ```bash
