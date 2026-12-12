@@ -23,7 +23,7 @@ unanswerable. Every bump carries a matching CHANGELOG.md entry.
 """
 
 NAME       = "PorxPy"
-VERSION    = "0.147.3"
-BUILD_DATE = "2026-11-06"
+VERSION    = "0.147.4"
+BUILD_DATE = "2026-12-12"
 
 __all__ = ["NAME", "VERSION", "BUILD_DATE"]

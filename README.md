@@ -1,6 +1,6 @@
 # PorxPy
 
-*Current as of v0.147.3. This is the fullest architecture write-up;
+*Current as of v0.147.4. This is the fullest architecture write-up;
 check the stamp against `porxpy/__init__.py` before trusting a claim.*
 
 [![Download for Windows](https://img.shields.io/badge/Download-Windows%20installer-0078D6?style=for-the-badge&logo=windows)](https://github.com/jdderijke/PorxPy/releases/download/current/PorxPy-Setup.exe)
@@ -1053,6 +1053,6 @@ it does.
 
 ## Version
 
-Current release: **0.147.3** (2026-11-06)
+Current release: **0.147.4** (2026-12-12)
 
 See [CHANGELOG.md](CHANGELOG.md) for the full version history.

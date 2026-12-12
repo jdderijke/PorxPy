@@ -3,6 +3,44 @@
 All notable changes to this project are documented here.
 Format loosely follows [Keep a Changelog](https://keepachangelog.com/).
 
+## [0.147.4] - 2026-12-12
+
+### Fixed - Factsheet extraction asks a model that still exists
+
+The AI helper named `claude-sonnet-4-5`, which has been retired, so
+every **Extract** failed at the API. It now asks `claude-opus-5-5`.
+The direct successor would have been Sonnet 5.5, at half the price; the
+more capable model was chosen deliberately, because a factsheet is read
+once and its figures then feed targets and the optimiser. One two-page
+factsheet came to about $0.10 and 19 seconds in a live run.
+
+The model name was not the only thing the request had outgrown:
+
+- **`temperature: 0` is gone.** The current models reject the parameter
+  with a 400. It was there so that a Re-extract was a retry rather than
+  a lottery; what holds two reads of one document together now is what
+  always did the real work, the per-field citation the prompt demands
+  and the validation every reply goes through.
+- **The model always thinks, and thinking counts against the reply's
+  ceiling.** At the old 8000 tokens a long factsheet could spend the
+  budget reasoning and be cut off mid-JSON, so the ceiling is 16000,
+  and the effort is stated (`high`) rather than left at the model's
+  own default of `medium`. The HTTP timeout went from 180 to 420
+  seconds for the same reason.
+- **A declined or truncated reply says which it was.** Both used to
+  reach the JSON parser and come out as "the model did not return
+  usable JSON", which named the symptom and hid the cause.
+- **A refusal falls back instead of dead-ending.** If a safety
+  classifier declines the document, the API re-runs the request on a
+  model of its choosing inside the same call. The dialog reports the
+  model that actually answered, and shows no cost estimate for one it
+  has no price for rather than a wrong one.
+
+One trap found while testing: `_content_block` matched the extension
+as `.pdf` exactly, so a caller passing `pdf` sent the file's raw bytes
+as text — 290,000 input tokens for a reply with no fields in it. No
+caller in the app does that, but it now accepts both spellings.
+
 ## [0.147.3] - 2026-11-06
 
 ### Changed - One GitHub release holds the current installer and fund set

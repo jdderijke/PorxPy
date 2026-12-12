@@ -1,6 +1,6 @@
 # GETTING_STARTED.md — install PorxPy and design your first portfolio
 
-*Current as of v0.147.3. Check the stamp against `porxpy/__init__.py`
+*Current as of v0.147.4. Check the stamp against `porxpy/__init__.py`
 before trusting a claim.*
 
 Everything between a fresh clone and a designed portfolio: install the
@@ -190,7 +190,7 @@ build you are about to use:
 
 ```
 =======================================================
-  PorxPy  v0.147.3 (built 2026-11-06)
+  PorxPy  v0.147.4 (built 2026-12-12)
   Portfolio X-ray Python
 =======================================================
 ```

@@ -74,13 +74,39 @@ from porxpy.config import (
 # new one.
 ANTHROPIC_URL = "https://api.anthropic.com/v1/messages"
 ANTHROPIC_VERSION = "2023-06-01"
-DEFAULT_MODEL = "claude-sonnet-4-5"
+# Opus 5.5 since v0.147.4. The Sonnet 4.5 this module was written
+# against was retired, and its direct successor (Sonnet 5.5) was passed
+# over on purpose: a factsheet is read once and its figures then drive
+# targets and the optimiser, so the user chose the more capable model
+# over the cheaper one. Do not "save" by moving this back down a tier.
+DEFAULT_MODEL = "claude-opus-5-5"
 API_KEY_ENV = "ANTHROPIC_API_KEY"
+
+# How hard the model works on one document. Opus 5.5 always thinks —
+# thinking cannot be switched off and there is no temperature to pin —
+# so this is the only depth control the request has. Its own default is
+# "medium"; "high" is stated here because the whole point of the model
+# choice above is a careful read, and one factsheet is one call.
+EXTRACTION_EFFORT = "high"
+
+# The reply's ceiling. Thinking tokens count against it, so it must
+# leave room for the reasoning AND the JSON: at 8000 a long factsheet
+# could spend the budget thinking and be cut off mid-object.
+EXTRACTION_MAX_TOKENS = 16000
+
+# If the safety classifiers decline the request, the API re-runs it on
+# a model it picks itself, inside the same call. A factsheet should
+# never trip one, but a false positive would otherwise be a dead end
+# the user can do nothing about. Which model actually answered is read
+# back from the reply (`_model`), never assumed.
+FALLBACK_BETA = "server-side-fallback-2026-07-01"
 
 # Per-million-token prices, for the cost estimate shown in the dialog.
 # Approximate and local: this is "roughly what that cost", not billing.
+# A reply served by a model not listed here (a fallback) shows no
+# estimate rather than a wrong one.
 MODEL_PRICES: dict[str, tuple[float, float]] = {
-    "claude-sonnet-4-5": (3.00, 15.00),
+    "claude-opus-5-5": (4.00, 20.00),
 }
 
 # Fields worth asking a factsheet about. Registry fields that have a
@@ -627,6 +653,12 @@ def _media_type(ext: str) -> str:
 def _content_block(data: bytes, ext: str) -> dict:
     """Wrap the document as a document or image block, per its type."""
     ext = (ext or "").lower()
+    # Accept "pdf" as well as ".pdf". Every caller in the app passes the
+    # dotted form, but a bare one used to miss both branches below and
+    # send the PDF's raw bytes as 400,000 characters of text — a call
+    # that extracts nothing and costs ten times a real one (v0.147.4).
+    if ext and not ext.startswith("."):
+        ext = "." + ext
     b64 = base64.standard_b64encode(data).decode("ascii")
     if ext == ".pdf":
         return {"type": "document",
@@ -680,12 +712,17 @@ def _parse_json_response(text: str) -> dict:
 
 def extract_from_document(data: bytes, ext: str, *,
                           model: str = DEFAULT_MODEL,
-                          timeout: int = 180,
+                          timeout: int = 420,
                           prompt: str | None = None) -> dict:
     """Send a factsheet for extraction and return the parsed reply.
 
+    The timeout is generous because the model thinks before it answers
+    and a long PDF at ``EXTRACTION_EFFORT`` can take minutes; the
+    caller shows the progress bar for the whole of it.
+
     Raises:
-        RuntimeError: No API key, transport failure, or an API error.
+        RuntimeError: No API key, transport failure, an API error, or
+            a reply the model declined or did not finish.
         ValueError: The document is empty/too large, or the reply is not
             usable JSON.
     """
@@ -704,10 +741,15 @@ def extract_from_document(data: bytes, ext: str, *,
 
     payload = {
         "model": model,
-        "max_tokens": 8000,
-        # Deterministic: the same document should extract the same way
-        # twice, or a Re-extract becomes a lottery rather than a retry.
-        "temperature": 0,
+        "max_tokens": EXTRACTION_MAX_TOKENS,
+        # There is no `temperature` here any more. It was 0 until
+        # v0.147.4 so that a Re-extract was a retry rather than a
+        # lottery, but the current models reject the parameter outright
+        # (400). What keeps two reads of one document alike now is the
+        # prompt's demand for a citation per field and the validation
+        # below, which was always the real guard.
+        "output_config": {"effort": EXTRACTION_EFFORT},
+        "fallbacks": "default",
         "messages": [{
             "role": "user",
             "content": [_content_block(data, ext),
@@ -722,6 +764,7 @@ def extract_from_document(data: bytes, ext: str, *,
             ANTHROPIC_URL, json=payload, timeout=timeout,
             headers={"x-api-key": key,
                      "anthropic-version": ANTHROPIC_VERSION,
+                     "anthropic-beta": FALLBACK_BETA,
                      "content-type": "application/json"})
     except requests.RequestException as exc:
         raise RuntimeError(f"could not reach the API: {exc}") from exc
@@ -735,12 +778,29 @@ def extract_from_document(data: bytes, ext: str, *,
         raise RuntimeError(f"API error {resp.status_code}: {detail}")
 
     body = resp.json()
+    # A 200 is not yet an answer. A declined or truncated reply used to
+    # fall through to the JSON parser and come out as "did not return
+    # usable JSON", which named the symptom and hid both causes — one of
+    # which (the ceiling) is ours to fix and the other is not.
+    stop = body.get("stop_reason")
+    if stop == "refusal":
+        why = (body.get("stop_details") or {}).get("explanation") or ""
+        raise RuntimeError("the model declined to read this document"
+                           + (f": {why}" if why else ""))
+    if stop == "max_tokens":
+        raise RuntimeError(
+            "the reply was cut off before it finished "
+            f"({EXTRACTION_MAX_TOKENS} tokens); nothing was extracted")
+    # The reply also carries thinking blocks; only the text is the answer.
     text = "".join(b.get("text") or "" for b in (body.get("content") or [])
                    if b.get("type") == "text")
     parsed = _parse_json_response(text)
+    # The model that ANSWERED, which is the one asked for unless a
+    # fallback took over — and the price follows the same model.
+    served = body.get("model") or model
     parsed["_usage"] = body.get("usage") or {}
-    parsed["_model"] = model
-    parsed["_cost_usd"] = _estimate_cost(model, body.get("usage") or {})
+    parsed["_model"] = served
+    parsed["_cost_usd"] = _estimate_cost(served, body.get("usage") or {})
     return parsed
 
 
